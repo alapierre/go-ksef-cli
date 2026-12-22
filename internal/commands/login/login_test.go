@@ -53,8 +53,8 @@ func TestLoginCmdFlagParsing(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var cmd Cmd
-			parser, err := kong.New(&cmd)
+			var login Cmd
+			parser, err := kong.New(&login)
 			if err != nil {
 				t.Fatalf("kong.New failed: %v", err)
 			}
@@ -62,6 +62,7 @@ func TestLoginCmdFlagParsing(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parser.Parse(%v) failed: %v", tt.args, err)
 			}
+			cmd := login.Token
 			if cmd.Raw != tt.wantRaw {
 				t.Errorf("Raw = %v, want %v", cmd.Raw, tt.wantRaw)
 			}
@@ -78,5 +79,23 @@ func TestLoginCmdFlagParsing(t *testing.T) {
 				t.Errorf("Token = %q, want %q", cmd.Token, tt.wantToken)
 			}
 		})
+	}
+}
+
+func TestCertificateLoginRejectsInvalidFlags(t *testing.T) {
+	for _, args := range [][]string{
+		{"cert", "--cert", "login_test.go", "--key", "login_test.go"},
+		{"cert", "-i", "123456789X", "--cert", "login_test.go", "--key", "login_test.go"},
+		{"cert", "-i", "1234567890", "--cert", "login_test.go"},
+		{"cert", "-i", "1234567890", "--key", "login_test.go"},
+		{"cert", "-i", "1234567890", "-c", "login_test.go", "-k", "login_test.go", "--token", "unused"},
+	} {
+		parser, err := kong.New(&Cmd{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := parser.Parse(args); err == nil {
+			t.Errorf("unexpectedly accepted %v", args)
+		}
 	}
 }

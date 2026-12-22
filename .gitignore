@@ -6,3 +6,4 @@
 /private.env
 /cmd/ksef-cli/out.csv
 /dist/
+*.token.enc

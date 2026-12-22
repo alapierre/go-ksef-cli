@@ -5,15 +5,14 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 
 	"go-ksef-cli/internal/config"
+	"go-ksef-cli/internal/xades"
 
 	"github.com/alapierre/go-ksef-client/ksef"
 	"github.com/alapierre/go-ksef-client/ksef/api"
 	"github.com/sirupsen/logrus"
-	"golang.org/x/term"
 )
 
 type ApproveCmd struct {
@@ -34,18 +33,12 @@ type CardApproveCmd struct {
 
 type CertApproveCmd struct {
 	ApprovalTarget
-	Cert string `short:"c" required:"" type:"existingfile" help:"KSeF Authentication certificate in PEM format"`
-	Key  string `short:"k" required:"" type:"existingfile" help:"Encrypted PKCS#8 PEM private key (password from terminal or KSEF_KEY_PASSWORD)"`
+	xades.Certificate
 }
 
 func (c *ApprovalTarget) Validate() error {
-	if len(c.Identifier) != 10 {
-		return fmt.Errorf("--identifier must be a ten-digit NIP")
-	}
-	for _, digit := range c.Identifier {
-		if digit < '0' || digit > '9' {
-			return fmt.Errorf("--identifier must be a ten-digit NIP")
-		}
+	if err := xades.ValidateNIP(c.Identifier); err != nil {
+		return err
 	}
 	return api.ReferenceNumber(c.Reference).Validate()
 }
@@ -64,32 +57,18 @@ func (b approvalBearer) Bearer(context.Context, api.OperationName) (api.Bearer, 
 }
 
 func (c *CardApproveCmd) Run(cfg *config.Config) error {
-	return c.approve(cfg, []string{"card", "-d", c.Module, "-s", strconv.Itoa(c.Slot)}, "")
+	return c.approve(cfg, xades.Card(c.Module, c.Slot))
 }
 
 func (c *CertApproveCmd) Run(cfg *config.Config) error {
-	password := os.Getenv("KSEF_KEY_PASSWORD")
-	if password == "" {
-		fd := int(os.Stdin.Fd())
-		if !term.IsTerminal(fd) {
-			return fmt.Errorf("set KSEF_KEY_PASSWORD or run in a terminal to enter the private key password")
-		}
-		fmt.Fprint(os.Stderr, "Private key password: ")
-		value, err := term.ReadPassword(fd)
-		fmt.Fprintln(os.Stderr)
-		if err != nil {
-			return fmt.Errorf("read private key password: %w", err)
-		}
-		if len(value) == 0 {
-			return fmt.Errorf("private key password cannot be empty")
-		}
-		password = string(value)
-		clear(value)
+	signer, err := c.Signer()
+	if err != nil {
+		return err
 	}
-	return c.approve(cfg, []string{"keystore", "-c", c.Cert, "-k", c.Key}, password)
+	return c.approve(cfg, signer)
 }
 
-func (c *ApprovalTarget) approve(cfg *config.Config, signerArgs []string, password string) error {
+func (c *ApprovalTarget) approve(cfg *config.Config, signer xades.Signer) error {
 	var env ksef.Environment
 	if err := env.UnmarshalText([]byte(cfg.Env)); err != nil {
 		return err
@@ -100,7 +79,7 @@ func (c *ApprovalTarget) approve(cfg *config.Config, signerArgs []string, passwo
 	if err != nil {
 		return err
 	}
-	tokens, err := c.authenticate(ctx, auth, signerArgs, password)
+	tokens, err := signer.Authenticate(ctx, auth)
 	if err != nil {
 		logrus.WithField("environment", env.Name()).WithError(err).Warn("Token approver authentication failed")
 		return fmt.Errorf("authenticate approver: %w", err)

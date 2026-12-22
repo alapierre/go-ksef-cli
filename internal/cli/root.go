@@ -22,7 +22,7 @@ type CLI struct {
 	Config config.Config `embed:""`
 
 	Init    initcmd.Cmd  `cmd:"init" help:"Initialize encryption key and save it in keystore selected in configuration'"`
-	Login   login.Cmd    `cmd:"login" help:"Login into KSeF using provided authorisation token and store encrypted session tokens'"`
+	Login   login.Cmd    `cmd:"login" help:"Log in to KSeF with a token or certificate"`
 	Logout  logout.Cmd   `cmd:"logout" help:"Logout from KSeF and remove stored encrypted session tokens'"`
 	Store   store.Cmd    `cmd:"store" help:"Encrypt and store KSeF authorisation token'"`
 	Tokens  tokens.Cmd   `cmd:"tokens" help:"Manage KSeF tokens and encrypted backups"`

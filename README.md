@@ -285,7 +285,9 @@ Flags:
 
 ### `login`
 
-Logs in to KSeF with an authorisation token. If no explicit credential is supplied, the CLI tries to load the encrypted authorisation token stored with `store`.
+Use `login` (or `login token`) for an authorisation token and `login cert` for a
+certificate. In token mode, the CLI falls back to the encrypted authorisation
+token saved with `store` if no explicit credential is supplied.
 
 By default, the received session tokens are stored encrypted on disk.
 
@@ -317,6 +319,30 @@ Encrypted session token files are stored under:
 ```text
 $HOME/.go-ksef-cli/<ENV>/.session_token_<NIP>
 ```
+
+#### `login cert`
+
+To check whether KSeF accepts your certificate for a given NIP, install
+[godss](#approving-a-token-with-xades) on your PATH and run:
+
+```shell
+ksef-cli --env DEMO login cert -i 5260250274 \
+  --cert nowy.crt --key nowy.key --no-store
+```
+
+Use a KSeF `Authentication` certificate in PEM format (`-c`, `--cert`) and its
+matching encrypted PKCS#8 PEM private key (`-k`, `--key`). Enter the key
+password at the terminal prompt or set `KSEF_KEY_PASSWORD` for unattended use.
+
+This performs an online XAdES login. It ignores `KSEF_TOKEN` and any saved
+session. The example prints `login successful` on success and closes the test
+session without changing local credentials. It does not require `ksef-cli init`.
+If authentication fails, check the signer's permissions for that NIP in the
+selected environment as well as the certificate and key.
+
+Omit `--no-store` to save the new session in the initialized encrypted store.
+With `--no-store` and either `--raw` or `--print-session-token`, the CLI leaves
+the session open so you can use the returned tokens.
 
 ### `print`
 
